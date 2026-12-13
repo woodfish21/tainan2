@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台南 37 行政區特產英打遊戲</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            background: #1e293b;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: #f8fafc;
+            padding: 20px;
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #1e293b;
+            padding: 15px 30px;
+        }
+
+        /* 頂部標題與圖鑑按鈕 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 15px;
+        }
+        .header-spacer { width: 180px; }
+        h1 { font-size: 1.8rem; color: #f8fafc; font-weight: 800; text-align: center; }
+
+        .btn-pokedex {
+            background: #0f172a;
+            color: #facc15;
+            border: 2px solid #facc15;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-pokedex:hover {
+            background: #facc15;
+            color: #0f172a;
+        }
+
+        /* 兩欄佈局：左側地圖佔約 1/3 */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 35% 1fr;
+            gap: 25px;
+            align-items: start;
+        }
+
+        /* 左側地圖區塊 */
+        .map-wrapper {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .map-title {
+            font-size: 0.95rem;
+            color: #38bdf8;
+            font-weight: bold;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .map-legend {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-bottom: 10px;
+            text-align: center;
+            line-height: 1.4;
+        }
+        .tainan-svg {
+            width: 100%;
+            height: auto;
+            max-height: 520px;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.4));
+        }
+
+        /* 行政區多邊形樣式（含鎖定、已通關、選取狀態） */
+        .district-poly {
+            fill: #0f172a;
+            stroke: #ffffff;
+            stroke-width: 1.5px;
+            stroke-linejoin: round;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .district-poly:hover:not(.locked) {
+            fill: #0369a1;
+            stroke: #38bdf8;
+            stroke-width: 2.5px;
+        }
+        .district-poly.active {
+            fill: #0284c7 !important;
+            stroke: #38bdf8 !important;
+            stroke-width: 3px !important;
+        }
+        .district-poly.cleared {
+            fill: #064e3b;
+            stroke: #4ade80;
+        }
+        .district-poly.locked {
+            opacity: 0.25;
+            cursor: not-allowed;
+        }
+        .district-text {
+            fill: #ffffff;
+            font-size: 9px;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 0 0 3px #000;
+            user-select: none;
+        }
+        .district-text.locked-text {
+            opacity: 0.35;
+        }
+
+        /* 右側遊戲面板 */
+        .game-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .district-info {
+            background: #0f172a;
+            border-left: 4px solid #38bdf8;
+            padding: 12px 18px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .district-info-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .district-info strong { color: #38bdf8; font-size: 1.15rem; }
+        .district-info span { color: #cbd5e1; font-size: 0.9rem; }
+
+        .special-rule-badge {
+            display: none;
+            background: rgba(250, 204, 21, 0.15);
+            border: 1px solid #facc15;
+            color: #fde047;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            font-weight: bold;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        .stat-target { color: #38bdf8; }
+        .stat-score { color: #4ade80; }
+        .stat-miss { color: #f87171; }
+
+        /* 速度控制條 */
+        .speed-control-bar {
+            background: #0f172a;
+            padding: 10px 16px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            font-size: 0.92rem;
+        }
+        .speed-control-bar label {
+            color: #e2e8f0;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .speed-slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            max-width: 360px;
+        }
+        input[type="range"].speed-slider {
+            flex: 1;
+            accent-color: #38bdf8;
+            cursor: pointer;
+        }
+        .speed-value {
+            color: #38bdf8;
+            font-weight: bold;
+            min-width: 82px;
+            text-align: right;
+        }
+
+        .game-canvas {
+            position: relative;
+            width: 100%;
+            height: 295px;
+            background: #020617;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #334155;
+            box-shadow: inset 0 0 25px rgba(0,0,0,0.85);
+        }
+
+        .stage1to7-penalty-tag {
+            position: absolute;
+            top: 10px;
+            left: 12px;
+            z-index: 5;
+            display: none;
+            background: rgba(239, 68, 68, 0.18);
+            border: 1px solid #f87171;
+            color: #fca5a5;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            font-weight: bold;
+            pointer-events: none;
+        }
+
+        /* 掉落物：白糖粿造型容器 */
+        .falling-node {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform: translateX(-50%);
+            user-select: none;
+            max-width: 92%;
+        }
+        .baitangguo-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 20px;
+            min-width: 80px;
+            min-height: 52px;
+        }
+        .baitangguo-svg {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            filter: drop-shadow(0 4px 8px rgba(245, 158, 11, 0.45));
+        }
+        .falling-text {
+            position: relative;
+            z-index: 2;
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: #451a03;
+            letter-spacing: 0.8px;
+            text-shadow: 0 1px 0 rgba(255,255,255,0.85);
+            text-align: center;
+            line-height: 1.25;
+        }
+        .falling-text.sentence-text {
+            font-size: 1.02rem;
+            letter-spacing: 0.3px;
+        }
+        .falling-hint {
+            margin-top: 4px;
+            font-size: 0.8rem;
+            color: #fde047;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #854d0e;
+            text-align: center;
+        }
+
+        /* 狀態提示橫幅 */
+        .status-banner {
+            width: 100%;
+            padding: 12px;
+            text-align: center;
+            border: 2px solid #334155;
+            border-radius: 8px;
+            background: #0f172a;
+            color: #94a3b8;
+            font-size: 0.98rem;
+            font-weight: bold;
+        }
+        .status-banner.playing {
+            border-color: #38bdf8;
+            color: #38bdf8;
+        }
+
+        /* 單字 / 造句輸入框 */
+        .text-input {
+            width: 100%;
+            font-size: 1.15rem;
+            padding: 10px 14px;
+            text-align: center;
+            border: 2px solid #38bdf8;
+            border-radius: 8px;
+            background: #0f172a;
+            color: #ffffff;
+            outline: none;
+            font-weight: bold;
+            display: none;
+        }
+
+        .btn-box { display: flex; gap: 12px; justify-content: center; }
+        button.ctrl-btn {
+            padding: 11px 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .btn-start { background: #22c55e; color: white; }
+        .btn-start:hover { background: #16a34a; }
+        .btn-pause { background: #f97316; color: white; }
+        .btn-pause:hover { background: #ea580c; }
+
+        /* 美食圖鑑彈窗 Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(2, 6, 23, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 20px;
+        }
+        .modal-content {
+            background: #1e293b;
+            border: 2px solid #38bdf8;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 1020px;
+            max-height: 86vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-header {
+            padding: 16px 24px;
+            background: #0f172a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+        }
+        .modal-header h2 { color: #facc15; font-size: 1.3rem; }
+        .close-modal {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .pokedex-notice {
+            background: rgba(56, 189, 248, 0.12);
+            border-bottom: 1px solid #334155;
+            padding: 10px 24px;
+            font-size: 0.9rem;
+            color: #bae6fd;
+        }
+        .pokedex-grid {
+            padding: 20px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 14px;
+        }
+        .pokedex-card {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+            transition: transform 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .pokedex-card.unlocked {
+            border-color: #facc15;
+            box-shadow: 0 4px 12px rgba(250, 204, 21, 0.15);
+        }
+        .pokedex-card.locked-card {
+            opacity: 0.45;
+        }
+        .food-art-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 6px;
+            padding: 6px 12px;
+            border-radius: 12px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid transparent;
+        }
+        .food-art-wrap.has-topping {
+            border-color: #facc15;
+            background: rgba(250, 204, 21, 0.12);
+        }
+        .food-icon { font-size: 2.1rem; line-height: 1.1; }
+        .topping-overlay-icons {
+            font-size: 1.15rem;
+            margin-left: 4px;
+            letter-spacing: 1px;
+        }
+        .food-district { font-size: 0.8rem; color: #38bdf8; font-weight: bold; }
+        .food-name { font-size: 0.98rem; color: #f8fafc; font-weight: bold; margin: 4px 0; }
+        .food-desc { font-size: 0.78rem; color: #94a3b8; line-height: 1.4; }
+        .toppings-box {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #475569;
+            font-size: 0.78rem;
+            color: #fde047;
+            line-height: 1.35;
+        }
+        .replay-tag {
+            display: inline-block;
+            margin-top: 8px;
+            background: #065f46;
+            color: #6ee7b7;
+            border: 1px solid #34d399;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .replay-tag:hover {
+            background: #047857;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div class="header">
+            <div class="header-spacer"></div>
+            <h1>台南 37 行政區特產英打遊戲</h1>
+            <button class="btn-pokedex" onclick="openPokedex()">
+                📖 美食圖鑑 (<span id="unlocked-count">0</span>/37)
+            </button>
+        </div>
+
+        <div class="content-grid">
+            <!-- 左側：台南 37 行政區互動地圖 -->
+            <div class="map-wrapper">
+                <div class="map-title">📍 點擊台南 37 行政區選擇關卡</div>
+                <div class="map-legend" id="progress-hint">目前進度：請依序通關 ①北區 → ⑥安平區，再通關 ⑦安南區解鎖全區！</div>
+
+                <svg class="tainan-svg" viewBox="0 0 450 480">
+                    <!-- 北台南 -->
+                    <polygon id="poly-houbi" class="district-poly" points="160,10 220,10 240,45 180,50 150,30" onclick="selectDistrict('houbi')"/><text id="txt-houbi" x="175" y="30" class="district-text">後壁</text>
+                    <polygon id="poly-baihe" class="district-poly" points="220,10 290,20 295,65 240,45" onclick="selectDistrict('baihe')"/><text id="txt-baihe" x="245" y="35" class="district-text">白河</text>
+                    <polygon id="poly-yanshui" class="district-poly" points="90,45 140,45 135,85 85,80" onclick="selectDistrict('yanshui')"/><text id="txt-yanshui" x="100" y="68" class="district-text">鹽水</text>
+                    <polygon id="poly-xinying" class="district-poly" points="140,45 180,50 180,85 135,85" onclick="selectDistrict('xinying')"/><text id="txt-xinying" x="148" y="70" class="district-text">新營</text>
+                    <polygon id="poly-dongshan" class="district-poly" points="180,50 295,65 315,125 210,110" onclick="selectDistrict('dongshan')"/><text id="txt-dongshan" x="240" y="85" class="district-text">東山</text>
+
+                    <!-- 溪北區塊 -->
+                    <polygon id="poly-beimen" class="district-poly" points="30,60 90,45 80,110 25,115" onclick="selectDistrict('beimen')"/><text id="txt-beimen" x="45" y="88" class="district-text">北門</text>
+                    <polygon id="poly-xuejia" class="district-poly" points="80,110 140,115 135,150 70,145" onclick="selectDistrict('xuejia')"/><text id="txt-xuejia" x="92" y="132" class="district-text">學甲</text>
+                    <polygon id="poly-liujiang" class="district-poly" points="135,85 210,110 200,140 140,115" onclick="selectDistrict('liujiang')"/><text id="txt-liujiang" x="155" y="112" class="district-text">柳營</text>
+                    <polygon id="poly-liujia" class="district-poly" points="200,140 315,125 300,165 195,155" onclick="selectDistrict('liujia')"/><text id="txt-liujia" x="245" y="142" class="district-text">六甲</text>
+                    <polygon id="poly-nanxi" class="district-poly" points="315,125 375,140 360,200 295,175" onclick="selectDistrict('nanxi')"/><text id="txt-nanxi" x="325" y="158" class="district-text">楠西</text>
+
+                    <!-- 沿海與中台南 -->
+                    <polygon id="poly-jiangjun" class="district-poly" points="25,115 80,110 70,155 20,160" onclick="selectDistrict('jiangjun')"/><text id="txt-jiangjun" x="32" y="138" class="district-text">將軍</text>
+                    <polygon id="poly-jiali" class="district-poly" points="70,155 135,150 120,190 60,185" onclick="selectDistrict('jiali')"/><text id="txt-jiali" x="82" y="172" class="district-text">佳里</text>
+                    <polygon id="poly-xiaying" class="district-poly" points="140,115 200,140 195,155 135,150" onclick="selectDistrict('xiaying')"/><text id="txt-xiaying" x="152" y="138" class="district-text">下營</text>
+                    <polygon id="poly-madou" class="district-poly" points="135,150 195,155 185,190 125,185" onclick="selectDistrict('madou')"/><text id="txt-madou" x="145" y="172" class="district-text">麻豆</text>
+                    <polygon id="poly-guantian" class="district-poly" points="195,155 300,165 285,205 185,190" onclick="selectDistrict('guantian')"/><text id="txt-guantian" x="230" y="180" class="district-text">官田</text>
+                    <polygon id="poly-xigang" class="district-poly" points="60,185 120,190 115,225 55,220" onclick="selectDistrict('xigang')"/><text id="txt-xigang" x="75" y="208" class="district-text">西港</text>
+
+                    <!-- 溪南與山區 -->
+                    <polygon id="poly-qigu" class="district-poly" points="20,160 70,155 60,220 15,215" onclick="selectDistrict('qigu')"/><text id="txt-qigu" x="28" y="190" class="district-text">七股</text>
+                    <polygon id="poly-annan" class="district-poly" points="55,220 125,190 120,250 40,255" onclick="selectDistrict('annan')"/><text id="txt-annan" x="62" y="238" class="district-text">⑦安南</text>
+                    <polygon id="poly-anding" class="district-poly" points="120,190 180,190 170,230 115,225" onclick="selectDistrict('anding')"/><text id="txt-anding" x="132" y="212" class="district-text">安定</text>
+                    <polygon id="poly-shanhua" class="district-poly" points="180,190 240,195 230,235 170,230" onclick="selectDistrict('shanhua')"/><text id="txt-shanhua" x="190" y="215" class="district-text">善化</text>
+                    <polygon id="poly-danei" class="district-poly" points="240,195 285,205 275,245 230,235" onclick="selectDistrict('danei')"/><text id="txt-danei" x="248" y="222" class="district-text">大內</text>
+                    <polygon id="poly-shangshang" class="district-poly" points="230,235 275,245 265,280 220,270" onclick="selectDistrict('shangshang')"/><text id="txt-shangshang" x="235" y="260" class="district-text">山上</text>
+                    <polygon id="poly-yujing" class="district-poly" points="285,205 345,190 330,255 275,245" onclick="selectDistrict('yujing')"/><text id="txt-yujing" x="300" y="222" class="district-text">玉井</text>
+                    <polygon id="poly-nanhua" class="district-poly" points="375,140 435,150 420,290 330,255 360,200" onclick="selectDistrict('nanhua')"/><text id="txt-nanhua" x="380" y="210" class="district-text">南化</text>
+
+                    <!-- 市區與核心溪南 -->
+                    <polygon id="poly-north" class="district-poly" points="115,225 160,225 150,265 105,265" onclick="selectDistrict('north')"/><text id="txt-north" x="114" y="248" class="district-text">①北區</text>
+                    <polygon id="poly-xinshi" class="district-poly" points="170,230 220,235 210,270 160,265" onclick="selectDistrict('xinshi')"/><text id="txt-xinshi" x="178" y="252" class="district-text">新市</text>
+                    <polygon id="poly-xinhua" class="district-poly" points="210,270 265,280 255,320 200,315" onclick="selectDistrict('xinhua')"/><text id="txt-xinhua" x="220" y="298" class="district-text">新化</text>
+                    <polygon id="poly-zuozhen" class="district-poly" points="265,280 330,255 315,330 255,320" onclick="selectDistrict('zuozhen')"/><text id="txt-zuozhen" x="282" y="295" class="district-text">左鎮</text>
+                    <polygon id="poly-yongkang" class="district-poly" points="150,265 210,270 200,315 140,305" onclick="selectDistrict('yongkang')"/><text id="txt-yongkang" x="155" y="292" class="district-text">⑤永康</text>
+
+                    <!-- 府城核心市區 -->
+                    <polygon id="poly-anping" class="district-poly" points="40,255 105,265 100,305 35,300" onclick="selectDistrict('anping')"/><text id="txt-anping" x="45" y="282" class="district-text">⑥安平</text>
+                    <polygon id="poly-west" class="district-poly" points="105,265 150,265 140,305 100,305" onclick="selectDistrict('west')"/><text id="txt-west" x="105" y="288" class="district-text">②中西</text>
+                    <polygon id="poly-east" class="district-poly" points="140,305 190,300 180,345 130,350" onclick="selectDistrict('east')"/><text id="txt-east" x="144" y="328" class="district-text">④東區</text>
+                    <polygon id="poly-south" class="district-poly" points="100,305 140,305 130,350 85,355" onclick="selectDistrict('south')"/><text id="txt-south" x="97" y="330" class="district-text">③南區</text>
+
+                    <!-- 南台南區塊 -->
+                    <polygon id="poly-rende" class="district-poly" points="85,355 130,350 125,430 75,435" onclick="selectDistrict('rende')"/><text id="txt-rende" x="90" y="395" class="district-text">仁德</text>
+                    <polygon id="poly-guiren" class="district-poly" points="130,350 180,345 175,425 125,430" onclick="selectDistrict('guiren')"/><text id="txt-guiren" x="140" y="390" class="district-text">歸仁</text>
+                    <polygon id="poly-guanmiao" class="district-poly" points="180,345 240,335 230,420 175,425" onclick="selectDistrict('guanmiao')"/><text id="txt-guanmiao" x="190" y="382" class="district-text">關廟</text>
+                    <polygon id="poly-longqi" class="district-poly" points="240,335 325,325 305,410 230,420" onclick="selectDistrict('longqi')"/><text id="txt-longqi" x="255" y="372" class="district-text">龍崎</text>
+                </svg>
+            </div>
+
+            <!-- 右側：打字遊戲面板 -->
+            <div class="game-panel">
+                <div class="district-info">
+                    <div class="district-info-top">
+                        <div>目前區域：<strong id="district-name">① 北區（第 1 關）</strong></div>
+                        <span id="district-desc">練習字母：A, S, D, F, G ｜ 特產：花園夜市碳烤雞排</span>
+                    </div>
+                    <div id="special-rule-badge" class="special-rule-badge"></div>
+                </div>
+
+                <div class="stats-bar">
+                    <div class="stat-target">過關目標：100 分</div>
+                    <div class="stat-score">目前得分：<span id="score">0</span> / 100</div>
+                    <div class="stat-miss">落地扣分：<span id="miss-count">0</span> 次</div>
+                </div>
+
+                <!-- 掉落速度調整條（預設適中：第 5 級） -->
+                <div class="speed-control-bar">
+                    <label for="speed-slider">🎚️ 字母掉落速度：</label>
+                    <div class="speed-slider-wrap">
+                        <span style="font-size:0.8rem;color:#94a3b8;">慢</span>
+                        <input type="range" id="speed-slider" class="speed-slider" min="1" max="10" value="5" oninput="updateSpeedLabel()">
+                        <span style="font-size:0.8rem;color:#94a3b8;">快</span>
+                    </div>
+                    <div class="speed-value" id="speed-label">適中（第 5 級）</div>
+                </div>
+
+                <div class="game-canvas" id="game-canvas">
+                    <div id="stage1to7-penalty-tag" class="stage1to7-penalty-tag">⚠️ 前七關規則：按錯字母扣 1 分</div>
+                    <!-- 掉落的白糖粿節點 -->
+                    <div id="falling-node" class="falling-node" style="display: none;">
+                        <div class="baitangguo-wrapper">
+                            <svg class="baitangguo-svg" viewBox="0 0 120 65" preserveAspectRatio="none">
+                                <rect x="4" y="6" width="112" height="53" rx="24" fill="#d97706" stroke="#fef08a" stroke-width="2.5"/>
+                                <rect x="8" y="10" width="104" height="45" rx="20" fill="#fbbf24"/>
+                                <path d="M25,12 Q45,32 25,53 M55,12 Q75,32 55,53 M85,12 Q105,32 85,53" stroke="#b45309" stroke-width="2.5" fill="none" opacity="0.5"/>
+                                <circle cx="20" cy="22" r="2" fill="#ffffff"/>
+                                <circle cx="38" cy="42" r="2.2" fill="#ffffff"/>
+                                <circle cx="62" cy="20" r="1.8" fill="#ffffff"/>
+                                <circle cx="78" cy="44" r="2.5" fill="#ffffff"/>
+                                <circle cx="96" cy="25" r="2" fill="#ffffff"/>
+                            </svg>
+                            <div id="falling-text" class="falling-text">A</div>
+                        </div>
+                        <div id="falling-hint" class="falling-hint">直接按下鍵盤對應字母（按錯 -1 分）</div>
+                    </div>
+                </div>
+
+                <!-- 單字母 / 第 7 關 26 字母提示條 -->
+                <div id="status-banner" class="status-banner">點擊下方「開始遊戲」即可開始接白糖粿！</div>
+
+                <!-- 單字 / 造句輸入框 -->
+                <input type="text" id="text-input" class="text-input" placeholder="請輸入掉落的白糖粿內容..." autocomplete="off" oninput="checkTextMatch()">
+
+                <div class="btn-box">
+                    <button id="start-btn" class="ctrl-btn btn-start" onclick="startGame()">開始遊戲</button>
+                    <button id="pause-btn" class="ctrl-btn btn-pause" style="display: none;" onclick="togglePause()">暫停</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 美食圖鑑 Modal -->
+    <div class="modal-overlay" id="pokedex-modal" onclick="closePokedexOutside(event)">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📖 台南 37 行政區特產美食圖鑑</h2>
+                <button class="close-modal" onclick="closePokedex()">關閉圖鑑 ✕</button>
+            </div>
+            <div class="pokedex-notice">
+                ✨ <strong>可重複挑戰提示：</strong>所有已通關的行政區皆支援「可重複挑戰」！再次通關該區（達 100 分）即可在原始特色美食上解鎖並疊加新的美味配料，圖鑑圖片也會同步更新為加料版本。
+            </div>
+            <div class="pokedex-grid" id="pokedex-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 關卡順序與 37 行政區設定
+        // ==========================================
+        // 前六關順序：1北區 -> 2中西區 -> 3南區(T,G,B,R,F,V,E,D,C) -> 4東區(W,S,X,Q,A,Z) -> 5永康區 -> 6安平區
+        const stage1To6Order = ['north', 'west', 'south', 'east', 'yongkang', 'anping'];
+        // 第七關：安南區（26 個字母隨機掉落，每題 3 分）
+        const stage7Key = 'annan';
+
+        // 剩餘 34 區 = 30 個字母開頭單字區 + 4 個造句區
+        const azDistrictKeys = [
+            'houbi', 'baihe', 'yanshui', 'xinying', 'dongshan', 'beimen',
+            'xuejia', 'liujiang', 'liujia', 'nanxi', 'jiangjun',
+            'jiali', 'xiaying', 'madou', 'guantian', 'xigang',
+            'qigu', 'anding', 'shanhua', 'danei', 'shangshang',
+            'yujing', 'nanhua', 'xinshi', 'xinhua', 'zuozhen',
+            'rende', 'guiren', 'guanmiao', 'longqi'
+        ];
+
+        const sentenceDistrictKeys = ['yujing', 'guanmiao', 'longqi', 'zuozhen'];
+        const letterStarterDistrictKeys = azDistrictKeys.filter(k => !sentenceDistrictKeys.includes(k));
+
+        const districts = {
+            // --- 前六關（均等機率抽取該組字母，每題 +5 分，按錯字母 -1 分） ---
+            north: {
+                stage: 1, name: "① 北區", type: "letters", pointsPerHit: 5,
+                items: ['A', 'S', 'D', 'F', 'G'],
+                food: { icon: "🍗", title: "花園夜市碳烤雞排", desc: "先炸後烤刷上獨門蜜汁醬料，北區夜市必排人氣王。" },
+                toppingsPool: [
+                    { name: "秘製蒜蓉醬", art: "🧄" },
+                    { name: "香濃起司絲", art: "🧀" },
+                    { name: "九層塔酥", art: "🌿" },
+                    { name: "檸檬椒鹽粉", art: "🍋" }
+                ]
+            },
+            west: {
+                stage: 2, name: "② 中西區", type: "letters", pointsPerHit: 5,
+                items: ['H', 'J', 'K', 'L'],
+                food: { icon: "🍲", title: "府城赤崁棺材板", desc: "厚片吐司炸至金黃酥脆，填入濃郁海鮮雞肝濃湯。" },
+                toppingsPool: [
+                    { name: "鮮甜干貝絲", art: "🦪" },
+                    { name: "帕瑪森起司", art: "🧀" },
+                    { name: "脆香蒜片", art: "🧄" },
+                    { name: "香菜段", art: "🌿" }
+                ]
+            },
+            south: {
+                stage: 3, name: "③ 南區", type: "letters", pointsPerHit: 5,
+                items: ['T', 'G', 'B', 'R', 'F', 'V', 'E', 'D', 'C'],
+                food: { icon: "🥟", title: "水交社眷村手工水餃", desc: "皮薄餡多充滿韭黃香氣，承載南區眷村文化記憶。" },
+                toppingsPool: [
+                    { name: "手炒辣油渣", art: "🌶️" },
+                    { name: "老陳醋香", art: "🫙" },
+                    { name: "翠綠蔥花", art: "🧅" },
+                    { name: "白芝麻粒", art: "⚪" }
+                ]
+            },
+            east: {
+                stage: 4, name: "④ 東區", type: "letters", pointsPerHit: 5,
+                items: ['W', 'S', 'X', 'Q', 'A', 'Z'],
+                food: { icon: "🍮", title: "成大育樂街焦糖烤布丁", desc: "蛋香濃郁滑順搭配微苦焦糖，東區學子最愛下午茶。" },
+                toppingsPool: [
+                    { name: "炙燒焦糖脆片", art: "🍯" },
+                    { name: "香草籽奶霜", art: "🍦" },
+                    { name: "蜜漬蘋果丁", art: "🍎" },
+                    { name: "可可碎粒", art: "🍫" }
+                ]
+            },
+            yongkang: {
+                stage: 5, name: "⑤ 永康區", type: "letters", pointsPerHit: 5,
+                items: ['Y', 'H', 'N', 'U', 'J', 'M'],
+                food: { icon: "🥜", title: "大灣古早味花生糖", desc: "麥芽糖與現炒北港花生手工捶打，香脆不黏牙。" },
+                toppingsPool: [
+                    { name: "烘烤白芝麻", art: "⚪" },
+                    { name: "海鹽焦糖", art: "🧂" },
+                    { name: "抹茶粉", art: "🍵" },
+                    { name: "杏仁角", art: "🌰" }
+                ]
+            },
+            anping: {
+                stage: 6, name: "⑥ 安平區", type: "letters", pointsPerHit: 5,
+                items: ['I', 'K', 'O', 'L', 'P'],
+                food: { icon: "🍤", title: "安平火燒蝦捲", desc: "鮮甜火燒蝦仁包裹豬網油炸至酥脆，沾芥末醬油最對味。" },
+                toppingsPool: [
+                    { name: "芥末醬油", art: "🟢" },
+                    { name: "醃嫩薑", art: "🫚" },
+                    { name: "香菜", art: "🌿" },
+                    { name: "辣椒醬", art: "🌶️" }
+                ]
+            },
+
+            // --- 第七關：安南區（26 個字母隨機掉落，每題 3 分，按錯字母 -1 分） ---
+            annan: {
+                stage: 7, name: "⑦ 安南區", type: "all26", pointsPerHit: 3,
+                items: "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
+                food: { icon: "🦀", title: "台江四草紅蟳米糕", desc: "飽滿蟹黃紅蟳覆蓋在麻油香菇糯米飯上，海味十足。" },
+                toppingsPool: [
+                    { name: "鮮甜蟹膏醬", art: "🧡" },
+                    { name: "北菇絲", art: "🍄" },
+                    { name: "酥炸紅蔥頭", art: "🧅" },
+                    { name: "香菜葉", art: "🌿" }
+                ]
+            },
+
+            // --- 26 個字母開頭單字區（A～Z 開頭，每區 50 個常用單字，共 1,300 單字，每題 +5 分） ---
+            houbi: { name: "後壁區", type: "words", starterLetter: "A", pointsPerHit: 5, food: { icon: "🌾", title: "無米樂冠軍台梗九號米", desc: "嘉南平原肥沃水土孕育，米粒飽滿Q彈甘甜。" }, toppingsPool: [{ name: "古早味滷肉", art: "🥩" }, { name: "香鬆海苔", art: "🌿" }, { name: "醃漬脆瓜", art: "🥒" }, { name: "溫泉蛋", art: "🥚" }] },
+            baihe: { name: "白河區", type: "words", starterLetter: "B", pointsPerHit: 5, food: { icon: "🪷", title: "白河蓮子藕粉羹", desc: "夏日盛開蓮花採收新鮮蓮子，清涼退火滑順。" }, toppingsPool: [{ name: "蜜漬蓮子", art: "🌸" }, { name: "桂花釀", art: "🌼" }, { name: "珍珠粉圓", art: "⚫" }, { name: "檸檬汁", art: "🍋" }] },
+            yanshui: { name: "鹽水區", type: "words", starterLetter: "C", pointsPerHit: 5, food: { icon: "🍜", title: "鹽水碳火日曬意麵", desc: "鴨蛋黃揉製麵條經陽光曝曬，拌上肉燥香氣撲鼻。" }, toppingsPool: [{ name: "半熟溏心蛋", art: "🥚" }, { name: "手工魚丸", art: "⚪" }, { name: "油蔥酥", art: "🧅" }, { name: "青蔥末", art: "🌿" }] },
+            xinying: { name: "新營區", type: "words", starterLetter: "D", pointsPerHit: 5, food: { icon: "🥗", title: "新營清燙豆菜麵", desc: "扁平油麵搭配清脆豆芽菜，淋上蒜頭醬油清爽開胃。" }, toppingsPool: [{ name: "炸蒜酥", art: "🧄" }, { name: "古早味肉燥", art: "🥩" }, { name: "白胡椒粉", art: "🧂" }, { name: "脆豆芽加倍", art: "🌱" }] },
+            dongshan: { name: "東山區", type: "words", starterLetter: "E", pointsPerHit: 5, food: { icon: "🦆", title: "東山中藥滷香鴨頭", desc: "十餘種中藥材慢火滷製後油炸，鹹甜回甘越嚼越香。" }, toppingsPool: [{ name: "秘製辣粉", art: "🌶️" }, { name: "白芝麻", art: "⚪" }, { name: "香菜", art: "🌿" }, { name: "滷鴨翅", art: "🍗" }] },
+            beimen: { name: "北門區", type: "words", starterLetter: "F", pointsPerHit: 5, food: { icon: "🐟", title: "北門井仔腳鹽焗虱目魚", desc: "天然海鹽鎖住虱目魚鮮甜油脂，肉質細嫩無土味。" }, toppingsPool: [{ name: "新鮮檸檬角", art: "🍋" }, { name: "哇沙米醬油", art: "🟢" }, { name: "薑絲", art: "🫚" }, { name: "海鹽", art: "🧂" }] },
+            xuejia: { name: "學甲區", type: "words", starterLetter: "G", pointsPerHit: 5, food: { icon: "🥣", title: "學甲現打虱目魚丸湯", desc: "純魚漿手工捏製彈牙魚丸，湯頭鮮美清甜。" }, toppingsPool: [{ name: "芹菜珠", art: "🌿" }, { name: "胡椒粉", art: "🧂" }, { name: "香油", art: "🫙" }, { name: "魚肚片", art: "🐟" }] },
+            liujiang: { name: "柳營區", type: "words", starterLetter: "H", pointsPerHit: 5, food: { icon: "🥛", title: "柳營八翁酪農鮮乳饅頭", desc: "100% 在地生乳揉製老麵，奶香醇厚鬆軟。" }, toppingsPool: [{ name: "煉乳醬", art: "🍯" }, { name: "起司片", art: "🧀" }, { name: "葡萄乾", art: "🍇" }, { name: "核桃碎", art: "🌰" }] },
+            liujia: { name: "六甲區", type: "words", starterLetter: "I", pointsPerHit: 5, food: { icon: "🍧", title: "六甲媽祖廟百年麵茶冰", desc: "古早味剉冰撒上現炒香濃麵茶粉與軟Q粉粿。" }, toppingsPool: [{ name: "黃金粉粿", art: "🟡" }, { name: "蜜紅豆", art: "🫘" }, { name: "花生仁", art: "🥜" }, { name: "黑糖蜜", art: "🍯" }] },
+            nanxi: { name: "楠西區", type: "words", starterLetter: "J", pointsPerHit: 5, food: { icon: "🍑", title: "楠西梅嶺紫蘇梅子雞", desc: "山區熟成青梅燉煮放山土雞，酸甜解膩湯頭醇厚。" }, toppingsPool: [{ name: "紫蘇梅果肉", art: "🟣" }, { name: "薑片", art: "🫚" }, { name: "香菇", art: "🍄" }, { name: "米酒香", art: "🍶" }] },
+            jiangjun: { name: "將軍區", type: "words", starterLetter: "K", pointsPerHit: 5, food: { icon: "🥕", title: "將軍鮮甜紅蘿蔔汁", desc: "海風鹽分滋養的黃金胡蘿蔔，無草腥味宛如水果般清甜。" }, toppingsPool: [{ name: "蜂蜜", art: "🍯" }, { name: "蘋果片", art: "🍎" }, { name: "檸檬汁", art: "🍋" }, { name: "冰塊", art: "🧊" }] },
+            jiali: { name: "佳里區", type: "words", starterLetter: "L", pointsPerHit: 5, food: { icon: "🌯", title: "佳里金唐殿傳統潤餅", desc: "十幾種現炒時蔬搭配花生糖粉與蛋酥，飽滿紮實。" }, toppingsPool: [{ name: "花生糖粉", art: "🥜" }, { name: "黃金蛋酥", art: "🟡" }, { name: "香菜", art: "🌿" }, { name: "豆干絲", art: "🟨" }] },
+            xiaying: { name: "下營區", type: "words", starterLetter: "M", pointsPerHit: 5, food: { icon: "🦢", title: "下營煙燻甘蔗鵝肉", desc: "紅甘蔗煙燻外皮呈現琥珀色澤，肉汁豐富鮮嫩。" }, toppingsPool: [{ name: "蒜蓉醬油膏", art: "🧄" }, { name: "薑絲", art: "🫚" }, { name: "九層塔", art: "🌿" }, { name: "甜辣醬", art: "🌶️" }] },
+            madou: { name: "麻豆區", type: "words", starterLetter: "N", pointsPerHit: 5, food: { icon: "🍚", title: "麻豆香菇肉燥碗粿", desc: "在來米漿蒸出彈性碗粿，包覆鹹蛋黃、香菇與瘦肉。" }, toppingsPool: [{ name: "特調蒜泥醬", art: "🧄" }, { name: "香菜", art: "🌿" }, { name: "鹹蛋黃塊", art: "🟠" }, { name: "油蔥肉燥", art: "🥩" }] },
+            guantian: { name: "官田區", type: "words", starterLetter: "O", pointsPerHit: 5, food: { icon: "🌰", title: "官田水雉菱角排骨酥", desc: "秋季盛產鬆軟菱角仁搭配炸排骨燉湯，濃郁暖胃。" }, toppingsPool: [{ name: "菱角仁加量", art: "🟤" }, { name: "芹菜末", art: "🌿" }, { name: "胡椒粉", art: "🧂" }, { name: "香菇", art: "🍄" }] },
+            xigang: { name: "西港區", type: "words", starterLetter: "P", pointsPerHit: 5, food: { icon: "🫙", title: "西港純釀黑麻油雞", desc: "古法冷壓黑芝麻油爆香老薑，滋補暖身香氣四溢。" }, toppingsPool: [{ name: "麻油麵線", art: "🍜" }, { name: "老薑片", art: "🫚" }, { name: "枸杞", art: "🔴" }, { name: "米酒", art: "🍶" }] },
+            qigu: { name: "七股區", type: "words", starterLetter: "Q", pointsPerHit: 5, food: { icon: "🦪", title: "七股潟湖炭烤鮮蚵", desc: "現撈帶殼牡蠣炭火直烤，飽滿爆汁充滿大海鹹香。" }, toppingsPool: [{ name: "蒜蓉辣椒", art: "🌶️" }, { name: "檸檬汁", art: "🍋" }, { name: "九層塔", art: "🌿" }, { name: "胡椒鹽", art: "🧂" }] },
+            anding: { name: "安定區", type: "words", starterLetter: "R", pointsPerHit: 5, food: { icon: "🍘", title: "安定古法柴燒黑糖糕", desc: "手工熬煮純黑糖漿蒸製，口感Q彈散發焦糖炭香。" }, toppingsPool: [{ name: "白芝麻", art: "⚪" }, { name: "黑糖漿", art: "🍯" }, { name: "椰子絲", art: "🥥" }, { name: "桂花", art: "🌼" }] },
+            shanhua: { name: "善化區", type: "words", starterLetter: "S", pointsPerHit: 5, food: { icon: "🥩", title: "善化現宰溫體牛肉湯", desc: "產地直送新鮮粉嫩牛肉片，沖入蔬果牛骨高湯鮮甜無比。" }, toppingsPool: [{ name: "薑絲米酒", art: "🫚" }, { name: "豆瓣醬膏", art: "🔴" }, { name: "蔥花", art: "🌿" }, { name: "牛腩塊", art: "🥩" }] },
+            danei: { name: "大內區", type: "words", starterLetter: "T", pointsPerHit: 5, food: { icon: "🥑", title: "大內酪梨布丁鮮奶", desc: "台灣酪梨之鄉特產紅心酪梨，打成濃郁綿密奶昔。" }, toppingsPool: [{ name: "統一布丁", art: "🍮" }, { name: "鮮奶", art: "🥛" }, { name: "蜂蜜", art: "🍯" }, { name: "堅果碎", art: "🥜" }] },
+            shangshang: { name: "山上區", type: "words", starterLetter: "U", pointsPerHit: 5, food: { icon: "🍈", title: "山上日照網室木瓜牛奶", desc: "果肉厚實香甜的紅妃木瓜，與鮮奶完美融合。" }, toppingsPool: [{ name: "碎冰", art: "🧊" }, { name: "煉乳", art: "🍯" }, { name: "布丁", art: "🍮" }, { name: "蜂蜜", art: "🌼" }] },
+            nanhua: { name: "南化區", type: "words", starterLetter: "V", pointsPerHit: 5, food: { icon: "🍯", title: "南化關山手工黑糖", desc: "山區白甘蔗汁柴火慢熬結晶，口感酥鬆香氣濃郁。" }, toppingsPool: [{ name: "薑汁", art: "🫚" }, { name: "花生粉", art: "🥜" }, { name: "芝麻", art: "⚪" }, { name: "熱茶", art: "🍵" }] },
+            xinshi: { name: "新市區", type: "words", starterLetter: "W", pointsPerHit: 5, food: { icon: "🍎", title: "新市清脆白蓮霧沙拉", desc: "稀有原生種白蓮霧，果肉細緻清甜帶有獨特果香。" }, toppingsPool: [{ name: "梅子粉", art: "🔴" }, { name: "甘草粉", art: "🟤" }, { name: "薄荷葉", art: "🌿" }, { name: "果糖", art: "🍯" }] },
+            xinhua: { name: "新化區", type: "words", starterLetter: "X", pointsPerHit: 5, food: { icon: "🍠", title: "新化台農57號冰烤地瓜", desc: "黃金地瓜慢火烘烤出蜜汁，冰鎮後宛如冰淇淋般綿密。" }, toppingsPool: [{ name: "蜜地瓜塊", art: "🟠" }, { name: "鮮奶油", art: "🍦" }, { name: "黑糖粉", art: "🟤" }, { name: "肉桂粉", art: "🪵" }] },
+            rende: { name: "仁德區", type: "words", starterLetter: "Y", pointsPerHit: 5, food: { icon: "🍨", title: "仁德糖廠紅豆酵母冰", desc: "百年製糖廠經典冰品，綿密大紅豆搭配獨特酵母清香。" }, toppingsPool: [{ name: "蜜大紅豆", art: "🔴" }, { name: "酵母冰", art: "🍨" }, { name: "煉乳", art: "🍯" }, { name: "花生", art: "🥜" }] },
+            guiren: { name: "歸仁區", type: "words", starterLetter: "Z", pointsPerHit: 5, food: { icon: "🍈", title: "歸仁崙頂大目釋迦", desc: "果粒碩大果肉雪白細緻，甜度極高入口即化。" }, toppingsPool: [{ name: "冰鎮果肉", art: "🧊" }, { name: "檸檬汁", art: "🍋" }, { name: "蜂蜜", art: "🍯" }, { name: "薄荷", art: "🌿" }] },
+
+            // --- 剩餘 4 區：造句挑戰（50 題，每完成一句 +10 分） ---
+            yujing: {
+                name: "玉井區（造句區）", type: "sentences", pointsPerHit: 10,
+                food: { icon: "🥭", title: "玉井愛文芒果雪花冰", desc: "大塊現切愛文芒果鋪滿芒果雪花冰，夏日消暑聖品。" },
+                toppingsPool: [{ name: "現切愛文芒果", art: "🥭" }, { name: "芒果冰淇淋", art: "🍨" }, { name: "煉乳", art: "🍯" }, { name: "椰果", art: "🥥" }]
+            },
+            guanmiao: {
+                name: "關廟區（造句區）", type: "sentences", pointsPerHit: 10,
+                food: { icon: "🍍", title: "關廟金鑽鳳梨酥", desc: "陽光山坡孕育的金鑽鳳梨熬餡，酸甜纖維感十足。" },
+                toppingsPool: [{ name: "金鑽鳳梨餡", art: "🍍" }, { name: "奶油酥皮", art: "🧈" }, { name: "蔓越莓乾", art: "🍒" }, { name: "起司粉", art: "🧀" }]
+            },
+            longqi: {
+                name: "龍崎區（造句區）", type: "sentences", pointsPerHit: 10,
+                food: { icon: "🎋", title: "龍崎惡地綠竹筍沙拉", desc: "白堊土質種出的鮮嫩綠竹筍，清脆甘甜如水梨。" },
+                toppingsPool: [{ name: "日式和風醬", art: "🫙" }, { name: "蛋沙拉", art: "🥚" }, { name: "柴魚片", art: "🐟" }, { name: "玉米粒", art: "🌽" }]
+            },
+            zuozhen: {
+                name: "左鎮區（造句區）", type: "sentences", pointsPerHit: 10,
+                food: { icon: "🌿", title: "左鎮草山破布子蒸魚", desc: "傳統手工醃製破布子丸，甘醇鹹香最能襯托魚肉鮮美。" },
+                toppingsPool: [{ name: "手工破布子", art: "🟤" }, { name: "薑絲", art: "🫚" }, { name: "蔥絲", art: "🧅" }, { name: "香菜", art: "🌿" }]
+            }
+        };
+
+        // ==========================================
+        // 2. 產生 1,300 個字母開頭常用單字（26 區 × 50 字）與 200 句造句（4 區 × 50 句）
+        // ==========================================
+        const dictionaryByStarter = {
+            A: ["about","above","accept","account","across","action","active","actual","address","admin","admit","adult","advance","advice","affect","afford","afraid","after","again","against","agency","agent","agree","ahead","album","alert","alive","allow","almost","alone","along","already","also","alter","always","amazing","among","amount","ancient","anger","angle","angry","animal","annual","answer","anxiety","apart","appeal","appear","apple"],
+            B: ["balance","ball","band","bank","barrel","barrier","basic","basis","basket","bath","battery","battle","beach","bean","bear","beat","beauty","because","become","bedroom","beer","before","begin","behave","behind","being","belief","believe","bell","belong","below","belt","bench","bend","beneath","benefit","beside","best","better","between","beyond","bicycle","bill","bind","biology","bird","birth","birthday","bitter","black"],
+            C: ["cabin","cabinet","cable","cake","call","calm","camera","camp","campus","cancel","cancer","candle","candy","capable","capital","captain","capture","carbon","card","care","career","careful","carpet","carry","cart","case","cash","cast","castle","catch","cause","ceiling","cell","center","central","century","ceremony","certain","chain","chair","chamber","chance","change","channel","chapter","charge","charity","charm","chart","chase"],
+            D: ["daily","damage","dance","danger","dare","dark","data","date","daughter","dawn","dead","deal","dealer","dear","death","debate","debt","decade","decide","deck","declare","decline","deep","defeat","defend","define","degree","delay","deliver","demand","deny","depart","depend","deposit","depth","derive","desert","deserve","design","desire","desk","detail","detect","develop","device","devote","dialogue","diamond","diary","diet"],
+            E: ["eager","early","earn","earth","ease","east","easy","echo","edge","edit","editor","educate","effect","effort","eight","either","elbow","elder","elect","element","eleven","else","email","emerge","emotion","employ","empty","enable","end","enemy","energy","engage","engine","enjoy","enough","ensure","enter","entire","entry","equal","equip","error","escape","essay","estate","ethics","even","evening","event","ever"],
+            F: ["fabric","face","fact","factor","factory","fade","fail","fair","faith","fall","false","fame","family","famous","fancy","farm","farmer","fashion","fast","fate","father","fault","favor","fear","feature","federal","fee","feed","feel","feeling","fellow","female","fence","festival","fetch","fever","fiber","field","fifteen","fifth","fifty","fight","figure","file","fill","film","filter","final","finance","find"],
+            G: ["gain","galaxy","gallery","game","gap","garage","garden","garlic","gas","gate","gather","gear","gender","general","gentle","genuine","gesture","ghost","giant","gift","girl","give","glad","glance","glass","global","glory","glove","glow","goal","goat","gold","golden","golf","good","govern","grab","grace","grade","grain","grand","grant","grape","grass","grateful","grave","gray","great","green","greet"],
+            H: ["habit","hair","half","hall","hand","handle","hang","happen","happy","harbor","hard","harm","hat","hate","have","head","health","hear","heart","heat","heaven","heavy","heel","height","hello","help","hence","hero","hide","high","hill","hire","history","hit","hold","hole","holiday","holy","home","honest","honey","honor","hope","horse","hospital","host","hot","hotel","hour","house"],
+            I: ["ice","icon","idea","ideal","identify","ignore","ill","image","imagine","impact","import","impose","improve","inch","include","income","increase","indeed","index","indoor","industry","infant","inform","initial","injure","inner","innocent","input","inquiry","inside","insight","insist","inspire","install","instead","intact","intend","interest","into","invest","invite","iron","island","issue","item","ivory","ivy","icing","idealism","ignite"],
+            J: ["jacket","jail","jam","jar","jazz","jeans","jet","jewel","job","join","joint","joke","journal","journey","joy","judge","juice","jump","junior","just","justice","jolly","jovial","judo","juggle","jumper","junction","jungle","juniper","jury","jostle","journalist","joyful","jubilant","judgement","jargon","jester","jetty","jigsaw","jingle","jockey","jogger","jolt","joviality","jubilee","judiciary","jukebox","jumpy","justifiable","juvenile"],
+            K: ["keep","key","kick","kid","kill","kind","king","kiss","kitchen","knee","knife","knock","know","knowledge","keen","kelp","kennel","kernel","ketchup","kettle","keyboard","keynote","keyword","khakis","kicker","kidnap","kidney","killer","kilogram","kilometer","kimono","kindergarten","kindness","kinship","kiosk","kit","kite","kitten","kiwi","knack","knead","kneel","knelt","knight","knit","knob","knockout","knot","knowing","koala"],
+            L: ["label","labor","lack","ladder","lady","lake","lamp","land","lane","language","large","last","late","later","laugh","launch","law","lawn","lawyer","lay","layer","lazy","lead","leader","leaf","league","lean","learn","least","leather","leave","lecture","left","leg","legal","legend","lemon","lend","length","less","lesson","let","letter","level","library","license","lid","lie","life","lift"],
+            M: ["machine","mad","magic","mail","main","major","make","maker","male","mall","man","manage","manner","many","map","march","margin","mark","market","marry","mask","mass","master","match","material","math","matter","maximum","may","maybe","meal","mean","meaning","measure","meat","media","medical","medium","meet","member","memory","mental","mention","menu","mercy","mere","merit","message","metal","method"],
+            N: ["nail","name","narrow","nation","native","natural","nature","near","neat","neck","need","needle","negative","neighbor","neither","nerve","nest","net","network","neutral","never","new","news","next","nice","night","nine","nobody","noise","none","nor","normal","north","nose","note","nothing","notice","novel","now","nuclear","number","nurse","nut","nylon","napkin","narrator","nastily","national","native","navigation"],
+            O: ["object","observe","obtain","obvious","ocean","odd","off","offer","office","officer","often","oil","okay","old","olive","once","one","onion","online","only","open","operate","opinion","oppose","option","orange","orbit","order","ordinary","organ","origin","other","ought","outcome","outdoor","outer","outline","output","outside","over","overall","owe","own","owner","oasis","oath","oatmeal","obey","oblige","obscure"],
+            P: ["pace","pack","package","page","pain","paint","pair","palace","pale","palm","pan","panel","panic","paper","parent","park","part","partner","party","pass","passage","past","path","patient","pattern","pause","pay","payment","peace","peak","pen","penalty","pencil","people","pepper","perfect","perform","perhaps","period","permit","person","pet","phase","phone","photo","phrase","piano","pick","picture","pie"],
+            Q: ["quality","quarter","queen","question","quick","quiet","quit","quite","quote","quack","quadrant","quaint","quake","qualification","qualify","qualitative","quantity","quarantine","quarrel","quart","quarterly","quartz","quaver","queasy","queer","quench","query","quest","questionnaire","queue","quibble","quicklime","quickly","quicksand","quid","quietly","quill","quilt","quintet","quirk","quirky","quisling","quitclaim","quite","quiver","quiz","quorum","quota","quotation","quoth"],
+            R: ["race","radio","rail","rain","raise","range","rank","rapid","rare","rate","rather","ratio","raw","reach","react","read","reader","ready","real","reality","realize","reason","recall","receive","recent","recipe","record","recover","red","reduce","refer","reflect","reform","refuse","regard","region","regular","reject","relate","relax","release","relief","remain","remark","remember","remind","remote","remove","rent","repair"],
+            S: ["safe","safety","sail","salad","salary","sale","salt","same","sample","sand","satisfy","sauce","save","say","scale","scan","scare","scene","schedule","scheme","school","science","scope","score","screen","script","sea","search","season","seat","second","secret","section","sector","secure","see","seed","seek","seem","select","self","sell","send","senior","sense","sentence","series","serious","serve","service"],
+            T: ["table","tackle","tail","take","tale","talent","talk","tall","tank","tap","tape","target","task","taste","tax","tea","teach","teacher","team","tear","teen","tell","temper","temple","ten","tend","tennis","tent","term","test","text","thank","that","theater","theme","then","theory","there","thick","thin","thing","think","third","thirsty","thirty","though","thought","thousand","threat","three"],
+            U: ["ugly","uncle","under","uniform","union","unique","unit","unite","universe","unless","until","unusual","update","upon","upper","upset","urban","urge","use","useful","user","usual","utensil","utility","utilize","utmost","utopia","utter","utterance","utterly","ukulele","ulcer","ultimate","ultimately","ultimatum","ultra","ultraviolet","umbilical","umbrella","umpire","unacceptable","unaffected","unafraid","unanimous","unarmed","unaware","unbelievable","unbroken","uncertain","unchanged"],
+            V: ["vacation","valley","valuable","value","van","variety","various","vast","vehicle","venture","version","very","vessel","victim","victory","video","view","village","violent","virtual","virus","visible","vision","visit","visual","voice","volume","vote","vague","vain","valid","validate","validity","valleys","valor","vampire","vanish","vanity","varnish","vary","vascular","vault","vegan","vegetable","vegetarian","vehement","vein","velocity","velvet","vendor"],
+            W: ["wage","wait","wake","walk","wall","wander","want","war","warm","warn","wash","waste","watch","water","wave","way","weak","wealth","weapon","wear","weather","web","wedding","week","weekend","weigh","weight","welcome","well","west","western","wet","what","wheel","when","where","whether","which","while","white","who","whole","whom","whose","why","wide","wife","wild","will","win"],
+            X: ["xray","xenon","xenophobia","xerox","xylem","xylophone","xanthic","xanthin","xenial","xenolith","xenophile","xenophobic","xerophyte","xeric","xerography","xiphoid","xmas","xanthoma","xanthophyll","xenogenesis","xenograft","xenomorphic","xeny","xerosis","xerothermic","xiphisternal","xylan","xylem","xylic","xylitol","xylocarp","xyloid","xylophagous","xylophone","xylophonist","xylotomy","xyster","xystus","xanthosis","xenarthral","xenic","xenobiotic","xenochromy","xenocryst","xenodochy","xenogamy","xenolith","xenomania","xenomorphic","xenon"],
+            Y: ["yard","yeah","year","yellow","yes","yesterday","yet","you","young","youth","yawn","yearly","yearn","yeast","yell","yelping","yen","yeoman","yeti","yield","yielding","yin","yoga","yoghurt","yogurt","yoke","yolk","yonder","youngster","your","yourself","yourselves","yucca","yummy","yuletide","yam","yang","yap","yardstick","yarn","yawl","yawned","yawning","yawnful","yearbook","yearlong","yearnings","yeasty","yelled","yelling"],
+            Z: ["zero","zone","zebra","zenith","zephyr","zeppelin","zest","zesty","zigzag","zinc","zing","zinger","zip","zipper","zircon","zodiac","zombie","zonal","zoned","zoning","zoo","zoological","zoologist","zoology","zoom","zoophyte","zucchini","zillion","zincography","zinfandel","zinnia","zippy","zither","zodiacal","zoetrope","zoic","zonation","zonal","zone","zoned","zoning","zoography","zoolatry","zoologic","zoologically","zoometry","zoonosis","zoophobia","zoospore","zori"]
+        };
+
+        letterStarterDistrictKeys.forEach((key, idx) => {
+            const letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[idx];
+            districts[key].starterLetter = letter;
+            districts[key].items = dictionaryByStarter[letter];
+        });
+
+        const sentenceBankByDistrict = {
+            yujing: [
+                "Mango ice is sweet.", "I love fresh mango.", "Summer brings sweet fruit.", "We eat cold dessert.", "The sun shines bright.",
+                "Mangoes grow on trees.", "Cold ice feels great.", "Friends share sweet bowls.", "Tainan has tasty food.", "I order mango ice.",
+                "Sweet fruit makes me happy.", "We walk down the street.", "Yellow mangoes smell nice.", "Ice melts in warm air.", "She likes sweet snacks.",
+                "He buys a big bowl.", "Fresh fruit tastes good.", "We visit Tainan today.", "Good food lifts my mood.", "I enjoy summer days.",
+                "Sweet juice drips slowly.", "Let us try this shop.", "The bowl looks colorful.", "I take a photo first.", "Warm wind blows gently.",
+                "Sweet treats cheer us up.", "We sit and relax.", "Tasty food brings joy.", "I want more mango.", "Summer nights feel warm.",
+                "Bright yellow fruit shines.", "We share one big bowl.", "Every bite is sweet.", "I smile while eating.", "Cold treats cool us down.",
+                "Local fruit is delicious.", "We plan another trip.", "Sweet flavors stay long.", "I finish my bowl.", "Happy times in Tainan.",
+                "Freshness makes it special.", "We love local snacks.", "A sweet memory begins.", "I recommend this place.", "Warm sun, sweet mango.",
+                "Great food, great day.", "We enjoy every moment.", "Sweetness fills the air.", "I taste rich mango.", "Best treat in summer."
+            ],
+            guanmiao: [
+                "Pineapple cake is tasty.", "I buy a sweet box.", "Golden crust smells good.", "Sweet filling tastes rich.", "We share tea and cake.",
+                "This snack is famous.", "I pack a gift box.", "Fresh pastry bakes fast.", "Sweet and sour mix well.", "Friends love this treat.",
+                "I bring gifts home.", "Golden cake looks nice.", "Warm tea pairs well.", "We enjoy afternoon tea.", "She picks a box.",
+                "He likes sweet cakes.", "Every piece is soft.", "I taste real fruit.", "Good gifts show care.", "We visit the bakery.",
+                "Sweet aroma fills rooms.", "I smile at the box.", "Tasty snacks make joy.", "We chat and eat.", "A classic local snack.",
+                "I save one for later.", "Crisp crust, soft center.", "We love sweet pastries.", "Sharing makes food sweeter.", "I buy two boxes.",
+                "Nice packaging inside.", "Sweetness is just right.", "We take a break.", "Freshly baked and warm.", "I enjoy every bite.",
+                "A lovely gift idea.", "Tainan snacks never disappoint.", "We walk with bags.", "Happy time with family.", "Sweet flavor lingers on.",
+                "I like golden cakes.", "Good food brings smiles.", "We rest and eat.", "A favorite local gift.", "I share with classmates.",
+                "Rich taste, light bite.", "We enjoy our snack.", "Sweet tradition continues.", "I love this cake.", "Best gift from Tainan."
+            ],
+            longqi: [
+                "Bamboo shoots are crisp.", "Fresh salad tastes light.", "I eat healthy food.", "Green shoots grow fast.", "Nature looks green here.",
+                "Crisp bites feel fresh.", "We enjoy a light meal.", "Hills surround the town.", "I like fresh greens.", "Healthy food feels good.",
+                "Cool breeze blows softly.", "We walk on green hills.", "Fresh shoots taste sweet.", "I finish my salad.", "Simple food tastes pure.",
+                "She likes crisp salads.", "He enjoys nature walks.", "Freshness is key here.", "We breathe clean air.", "Good food keeps us fit.",
+                "Light meals feel nice.", "I taste tender shoots.", "Green scenery calms minds.", "We take a slow walk.", "Fresh ingredients shine.",
+                "I love healthy choices.", "Crisp texture delights me.", "We eat together happily.", "Nature gives us gifts.", "A peaceful day out.",
+                "Fresh salad cools me down.", "I enjoy quiet hills.", "Good habits start now.", "We admire the view.", "Sweet and crisp shoots.",
+                "I feel refreshed today.", "Healthy eating is fun.", "We relax after walking.", "Pure flavors stand out.", "I like simple meals.",
+                "Green hills look calm.", "We enjoy fresh food.", "A nice day in hills.", "I appreciate local farms.", "Light, fresh, and tasty.",
+                "We smile in nature.", "Good food, clear mind.", "I love fresh shoots.", "Peaceful days feel good.", "Best fresh salad today."
+            ],
+            zuozhen: [
+                "Steamed fish smells good.", "Savory sauce tastes rich.", "I enjoy warm dinner.", "Tender fish melts easily.", "We share a family meal.",
+                "Traditional food feels warm.", "I like savory flavors.", "Hot steam rises up.", "Good food warms hearts.", "We sit at the table.",
+                "Rich sauce coats fish.", "I eat slowly and enjoy.", "Home style food wins.", "We talk over dinner.", "Fresh fish tastes sweet.",
+                "She loves steamed fish.", "He adds extra rice.", "Warm meals comfort us.", "We enjoy evening time.", "Savory notes stay long.",
+                "I taste rich tradition.", "A hearty dish indeed.", "We share stories now.", "Good food brings us close.", "I finish my rice.",
+                "Warm broth and fish.", "We appreciate good cooks.", "Savory taste feels cozy.", "I enjoy family dinners.", "A classic home dish.",
+                "Hot food tastes best.", "We relax together tonight.", "Rich flavor, soft fish.", "I like traditional dishes.", "We enjoy every bite.",
+                "Cozy evening meal.", "Good food makes nights better.", "I smile at dinner.", "Traditional taste shines.", "We feel grateful today.",
+                "Savory and comforting.", "I want more fish.", "Warm family moments.", "Delicious home cooking.", "We enjoy dinner time.",
+                "Rich, warm, and tasty.", "A memorable meal.", "I love home dishes.", "Peaceful night with food.", "Best dinner tonight."
+            ]
+        };
+
+        sentenceDistrictKeys.forEach(key => {
+            districts[key].items = sentenceBankByDistrict[key];
+        });
+
+        // ==========================================
+        // 3. 遊戲狀態與速度管理
+        // ==========================================
+        let clearedDistricts = new Set(); // 已通關的行政區
+        let unlockedToppings = {};      // 各區已解鎖的配料物件陣列 { [key]: { name, art }[] }
+        let currentKey = "north";
+        let currentTarget = "";
+        let score = 0;
+        let missCount = 0;
+        let isPlaying = false;
+        let isPaused = false;
+        let posY = 0;
+        let animFrame = null;
+        let lastTime = null;
+
+        let bagPool = [];
+        let bagSourceKey = "";
+
+        const gameCanvas = document.getElementById('game-canvas');
+        const stage1to7PenaltyTag = document.getElementById('stage1to7-penalty-tag');
+        const fallingNode = document.getElementById('falling-node');
+        const fallingText = document.getElementById('falling-text');
+        const fallingHint = document.getElementById('falling-hint');
+        const statusBanner = document.getElementById('status-banner');
+        const textInput = document.getElementById('text-input');
+        const scoreDisplay = document.getElementById('score');
+        const missDisplay = document.getElementById('miss-count');
+        const startBtn = document.getElementById('start-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const speedSlider = document.getElementById('speed-slider');
+        const speedLabel = document.getElementById('speed-label');
+        const specialRuleBadge = document.getElementById('special-rule-badge');
+
+        function updateSpeedLabel() {
+            const val = parseInt(speedSlider.value, 10);
+            let desc = "適中";
+            if (val <= 2) desc = "極慢";
+            else if (val <= 4) desc = "偏慢";
+            else if (val === 5) desc = "適中";
+            else if (val <= 7) desc = "偏快";
+            else desc = "極快";
+            speedLabel.textContent = `${desc}（第 ${val} 級）`;
+        }
+
+        // 均等機率抽出下一個項目（Fisher-Yates 洗牌袋）
+        function drawEqualProbabilityItem(key, pool) {
+            if (bagSourceKey !== key || bagPool.length === 0) {
+                bagSourceKey = key;
+                bagPool = [...pool];
+                for (let i = bagPool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [bagPool[i], bagPool[j]] = [bagPool[j], bagPool[i]];
+                }
+            }
+            const picked = bagPool.pop();
+            if (picked === currentTarget && bagPool.length > 0) {
+                const alt = bagPool.pop();
+                bagPool.push(picked);
+                return alt;
+            }
+            return picked;
+        }
+
+        // 檢查某個行政區目前是否解鎖
+        function isDistrictUnlocked(key) {
+            const info = districts[key];
+            if (info.type === "letters") {
+                if (info.stage === 1) return true;
+                const prevKey = stage1To6Order[info.stage - 2];
+                return clearedDistricts.has(prevKey);
+            }
+            if (info.type === "all26") {
+                return stage1To6Order.every(k => clearedDistricts.has(k));
+            }
+            return clearedDistricts.has(stage7Key);
+        }
+
+        // 更新地圖視覺狀態
+        function updateMapUI() {
+            Object.keys(districts).forEach(key => {
+                const poly = document.getElementById(`poly-${key}`);
+                const txt = document.getElementById(`txt-${key}`);
+                if (!poly) return;
+
+                poly.classList.remove('locked', 'cleared', 'active');
+                if (txt) txt.classList.remove('locked-text');
+
+                if (clearedDistricts.has(key)) {
+                    poly.classList.add('cleared');
+                }
+                if (!isDistrictUnlocked(key)) {
+                    poly.classList.add('locked');
+                    if (txt) txt.classList.add('locked-text');
+                }
+                if (key === currentKey) {
+                    poly.classList.add('active');
+                }
+            });
+
+            document.getElementById('unlocked-count').textContent = clearedDistricts.size;
+
+            const hintEl = document.getElementById('progress-hint');
+            if (clearedDistricts.has(stage7Key)) {
+                hintEl.textContent = "🎉 第 7 關安南區已通關！剩餘行政區（字母單字區與造句區）已全面解鎖，可自由點選挑戰！";
+                hintEl.style.color = "#4ade80";
+            } else if (stage1To6Order.every(k => clearedDistricts.has(k))) {
+                hintEl.textContent = "🔥 前六關已全數通關！請挑戰【⑦ 安南區】26 字母全區衝刺（每題 3 分，按錯扣 1 分）！";
+                hintEl.style.color = "#facc15";
+            } else {
+                const nextIdx = stage1To6Order.findIndex(k => !clearedDistricts.has(k));
+                const nextName = districts[stage1To6Order[nextIdx]].name;
+                hintEl.textContent = `目前進度：請依序通關 ① → ⑥（下一關：${nextName}），再通關 ⑦安南區解鎖全區！`;
+                hintEl.style.color = "#94a3b8";
+            }
+        }
+
+        // 切換選擇行政區
+        function selectDistrict(key) {
+            if (!isDistrictUnlocked(key)) {
+                const info = districts[key];
+                if (info.type === "letters") {
+                    alert(`🔒 尚未解鎖【${info.name}】！\n請先依序通過前面的基礎指法關卡。`);
+                } else if (info.type === "all26") {
+                    alert(`🔒 尚未解鎖【⑦ 安南區】！\n請先依序通過前六關（①北區 → ⑥安平區）。`);
+                } else {
+                    alert(`🔒 尚未解鎖【${info.name}】！\n請先通過前六關與【⑦ 安南區】，即可解鎖其餘行政區並自由選擇！`);
+                }
+                return;
+            }
+
+            if (isPlaying) {
+                if (!confirm("切換區域將重置目前分數，確定要切換嗎？")) return;
+                stopGameReset();
+            }
+
+            currentKey = key;
+            bagPool = [];
+            const info = districts[key];
+            document.getElementById('district-name').textContent = info.name;
+
+            specialRuleBadge.style.display = 'none';
+            specialRuleBadge.textContent = '';
+
+            const isStage1To7 = (info.type === "letters" || info.type === "all26");
+            stage1to7PenaltyTag.style.display = isStage1To7 ? 'block' : 'none';
+
+            if (info.type === "letters") {
+                document.getElementById('district-desc').textContent =
+                    `均等機率字母（${info.items.join(', ')}）｜ 每題 +${info.pointsPerHit} 分・按錯 -1 分 ｜ 特產：${info.food.title}`;
+                statusBanner.style.display = 'block';
+                statusBanner.textContent = "點擊下方「開始遊戲」，直接敲擊鍵盤對應字母（按錯扣 1 分）！";
+                statusBanner.classList.remove('playing');
+                textInput.style.display = 'none';
+            } else if (info.type === "all26") {
+                document.getElementById('district-desc').textContent =
+                    `26 個英文字母隨機掉落（按錯 -1 分） ｜ 特產：${info.food.title}`;
+                specialRuleBadge.style.display = 'block';
+                specialRuleBadge.textContent = "⭐ 特別註記：第七關（安南區）26 字母全區掉落，每點擊正確一個字母得 3 分（按錯扣 1 分），100 分通關！";
+                statusBanner.style.display = 'block';
+                statusBanner.textContent = "【特別規則：每題 3 分・按錯扣 1 分】點擊「開始遊戲」，敲擊 A～Z 對應字母！";
+                statusBanner.classList.remove('playing');
+                textInput.style.display = 'none';
+            } else if (info.type === "words") {
+                document.getElementById('district-desc').textContent =
+                    `「${info.starterLetter}」開頭 50 個常用單字 ｜ 每題 +${info.pointsPerHit} 分 ｜ 特產：${info.food.title}`;
+                statusBanner.style.display = 'none';
+                textInput.style.display = 'block';
+                textInput.disabled = true;
+                textInput.value = "";
+                textInput.placeholder = `點擊「開始遊戲」輸入「${info.starterLetter}」開頭單字...`;
+            } else if (info.type === "sentences") {
+                document.getElementById('district-desc').textContent =
+                    `英文造句挑戰（共 50 題）｜ 特產：${info.food.title}`;
+                specialRuleBadge.style.display = 'block';
+                specialRuleBadge.textContent = "⭐ 特別註記：本關為造句關卡（50 題），每完成一句造句得 10 分，100 分通關！";
+                statusBanner.style.display = 'none';
+                textInput.style.display = 'block';
+                textInput.disabled = true;
+                textInput.value = "";
+                textInput.placeholder = "【特別規則：每句 10 分】點擊「開始遊戲」輸入完整英文句子...";
+            }
+
+            score = 0;
+            missCount = 0;
+            scoreDisplay.textContent = 0;
+            missDisplay.textContent = 0;
+            updateMapUI();
+        }
+
+        // 產生下一個掉落的白糖粿
+        function spawnNextItem() {
+            const info = districts[currentKey];
+            currentTarget = drawEqualProbabilityItem(currentKey, info.items);
+
+            fallingText.textContent = currentTarget;
+            fallingText.classList.toggle('sentence-text', info.type === "sentences");
+
+            if (info.type === "letters" || info.type === "all26") {
+                fallingHint.textContent = `按下鍵盤 [ ${currentTarget} ] (+${info.pointsPerHit}分・按錯 -1分)`;
+            } else if (info.type === "words") {
+                fallingHint.textContent = `輸入單字「${currentTarget}」(+${info.pointsPerHit}分)`;
+                textInput.value = "";
+                textInput.focus();
+            } else {
+                fallingHint.textContent = `完成造句「${currentTarget}」(+${info.pointsPerHit}分)`;
+                textInput.value = "";
+                textInput.focus();
+            }
+
+            const randomX = info.type === "sentences" ? 50 : (Math.floor(Math.random() * 64) + 18);
+            fallingNode.style.left = `${randomX}%`;
+            posY = 0;
+            fallingNode.style.top = '0px';
+            fallingNode.style.display = 'flex';
+
+            lastTime = performance.now();
+            if (animFrame) cancelAnimationFrame(animFrame);
+            animFrame = requestAnimationFrame(updateDropAnimation);
+        }
+
+        // 掉落動畫迴圈（依使用者調整的 1~10 速度條計算）
+        function updateDropAnimation(now) {
+            if (!isPlaying || isPaused) return;
+
+            const delta = (now - lastTime) / 1000;
+            lastTime = now;
+
+            const maxTop = gameCanvas.clientHeight - 78;
+            const speedLevel = parseInt(speedSlider.value, 10);
+            const baseDuration = 4.0 * Math.pow(0.88, speedLevel - 5);
+            const typeMultiplier = districts[currentKey].type === "sentences" ? 1.65 : (districts[currentKey].type === "words" ? 1.25 : 1.0);
+            const totalDuration = baseDuration * typeMultiplier;
+
+            posY += (maxTop / totalDuration) * delta;
+            fallingNode.style.top = `${posY}px`;
+
+            if (posY >= maxTop) {
+                missCount++;
+                missDisplay.textContent = missCount;
+                score = Math.max(0, score - 1);
+                scoreDisplay.textContent = score;
+                spawnNextItem();
+            } else {
+                animFrame = requestAnimationFrame(updateDropAnimation);
+            }
+        }
+
+        // 處理得分與 100 分通關判定
+        function handleCorrectHit() {
+            const info = districts[currentKey];
+            score += info.pointsPerHit;
+            scoreDisplay.textContent = score;
+
+            if (score >= 100) {
+                completeStage();
+            } else {
+                if (animFrame) cancelAnimationFrame(animFrame);
+                spawnNextItem();
+            }
+        }
+
+        // 解鎖並回傳新配料物件（支援重複挑戰疊加配料）
+        function unlockToppingForDistrict(key) {
+            const info = districts[key];
+            if (!unlockedToppings[key]) {
+                unlockedToppings[key] = [];
+            }
+            const existingNames = unlockedToppings[key].map(t => t.name);
+            const available = info.toppingsPool.filter(t => !existingNames.includes(t.name));
+            if (available.length > 0) {
+                const newTopping = available[0];
+                unlockedToppings[key].push(newTopping);
+                return newTopping;
+            }
+            const idx = unlockedToppings[key].length + 1;
+            const bonusTopping = { name: `府城限定金箔糖霜 #${idx}`, art: "✨" };
+            unlockedToppings[key].push(bonusTopping);
+            return bonusTopping;
+        }
+
+        // 監聽鍵盤直接按鍵（前七關按對加分、按錯英文字母扣 1 分）
+        window.addEventListener('keydown', (e) => {
+            if (!isPlaying || isPaused) return;
+            const info = districts[currentKey];
+            if (info.type !== "letters" && info.type !== "all26") return;
+
+            const pressed = e.key.toUpperCase();
+            if (!/^[A-Z]$/.test(pressed)) return;
+
+            if (pressed === currentTarget.toUpperCase()) {
+                handleCorrectHit();
+            } else {
+                score = Math.max(0, score - 1);
+                scoreDisplay.textContent = score;
+            }
+        });
+
+        // 監聽單字 / 造句輸入框比對
+        function checkTextMatch() {
+            if (!isPlaying || isPaused) return;
+            const info = districts[currentKey];
+            if (info.type !== "words" && info.type !== "sentences") return;
+
+            const typed = textInput.value.trim().toLowerCase().replace(/\s+/g, " ");
+            const target = currentTarget.trim().toLowerCase().replace(/\s+/g, " ");
+            if (typed === target) {
+                handleCorrectHit();
+            }
+        }
+
+        // 達成 100 分通關
+        function completeStage() {
+            isPlaying = false;
+            if (animFrame) cancelAnimationFrame(animFrame);
+            fallingNode.style.display = 'none';
+
+            const info = districts[currentKey];
+            const wasAlreadyCleared = clearedDistricts.has(currentKey);
+            clearedDistricts.add(currentKey);
+
+            startBtn.style.display = 'inline-block';
+            startBtn.textContent = '再次挑戰（解鎖配料）';
+            pauseBtn.style.display = 'none';
+
+            if (info.type === "letters" || info.type === "all26") {
+                statusBanner.textContent = `🎉 恭喜通關【${info.name}】！已解鎖美食圖鑑與配料！`;
+                statusBanner.classList.remove('playing');
+            } else {
+                textInput.disabled = true;
+                textInput.value = "";
+            }
+
+            updateMapUI();
+
+            let msg = `🎊 恭喜達到 100 分！成功通關【${info.name}】！\n`;
+            if (!wasAlreadyCleared) {
+                msg += `✨ 已解鎖美食圖鑑：【${info.food.icon} ${info.food.title}】！\n`;
+            } else {
+                const addedTopping = unlockToppingForDistrict(currentKey);
+                msg += `🍨 重複挑戰成功！於【${info.food.title}】解鎖新配料：【${addedTopping.art} ${addedTopping.name}】！\n`;
+            }
+
+            if (info.type === "letters" && info.stage < 6) {
+                const nextKey = stage1To6Order[info.stage];
+                msg += `\n🔓 已解鎖下一關：【${districts[nextKey].name}】，系統將自動為您切換！`;
+                alert(msg);
+                selectDistrict(nextKey);
+            } else if (info.type === "letters" && info.stage === 6) {
+                msg += `\n🔓 第六關完成！已解鎖【⑦ 安南區】（26 字母全區掉落，每題 3 分，按錯扣 1 分），系統將自動為您切換！`;
+                alert(msg);
+                selectDistrict(stage7Key);
+            } else if (info.type === "all26") {
+                msg += `\n🏆 恭喜通關第七關【⑦ 安南區】！剩餘行政區（30 個字母單字區與 4 個造句區）已全面解鎖，可自由點選！`;
+                alert(msg);
+            } else {
+                alert(msg);
+            }
+        }
+
+        function startGame() {
+            isPlaying = true;
+            isPaused = false;
+            score = 0;
+            missCount = 0;
+            scoreDisplay.textContent = 0;
+            missDisplay.textContent = 0;
+
+            startBtn.style.display = 'none';
+            pauseBtn.style.display = 'inline-block';
+            pauseBtn.textContent = '暫停';
+
+            const info = districts[currentKey];
+            if (info.type === "letters") {
+                statusBanner.textContent = `⌨️ 遊戲進行中！請直接按下鍵盤字母（每題 +${info.pointsPerHit} 分，按錯 / 落地 -1 分）`;
+                statusBanner.classList.add('playing');
+            } else if (info.type === "all26") {
+                statusBanner.textContent = `⌨️【特別註記：每題 3 分・按錯扣 1 分】26 字母隨機掉落中！按對 +3 分，按錯 / 落地 -1 分`;
+                statusBanner.classList.add('playing');
+            } else if (info.type === "words") {
+                textInput.disabled = false;
+                textInput.placeholder = `請輸入「${info.starterLetter}」開頭單字（每題 +${info.pointsPerHit} 分）...`;
+                textInput.focus();
+            } else {
+                textInput.disabled = false;
+                textInput.placeholder = `【特別規則：每句 10 分】請輸入完整英文造句...`;
+                textInput.focus();
+            }
+
+            spawnNextItem();
+        }
+
+        function togglePause() {
+            if (!isPlaying) return;
+            isPaused = !isPaused;
+            const info = districts[currentKey];
+
+            if (isPaused) {
+                pauseBtn.textContent = '繼續';
+                if (info.type === "letters" || info.type === "all26") {
+                    statusBanner.textContent = "⏸️ 遊戲已暫停（前七關按錯扣 1 分），點擊「繼續」恢復掉落";
+                } else {
+                    textInput.disabled = true;
+                }
+            } else {
+                pauseBtn.textContent = '暫停';
+                if (info.type === "letters") {
+                    statusBanner.textContent = `⌨️ 遊戲進行中！請直接按下鍵盤字母（每題 +${info.pointsPerHit} 分，按錯 / 落地 -1 分）`;
+                } else if (info.type === "all26") {
+                    statusBanner.textContent = `⌨️【特別註記：每題 3 分・按錯扣 1 分】26 字母隨機掉落中！按對 +3 分，按錯 / 落地 -1 分`;
+                } else {
+                    textInput.disabled = false;
+                    textInput.focus();
+                }
+                lastTime = performance.now();
+                animFrame = requestAnimationFrame(updateDropAnimation);
+            }
+        }
+
+        function stopGameReset() {
+            isPlaying = false;
+            isPaused = false;
+            if (animFrame) cancelAnimationFrame(animFrame);
+            fallingNode.style.display = 'none';
+            startBtn.style.display = 'inline-block';
+            startBtn.textContent = '開始遊戲';
+            pauseBtn.style.display = 'none';
+        }
+
+        // ==========================================
+        // 4. 美食圖鑑渲染（解鎖新配料後同步更新美食圖片）
+        // ==========================================
+        function openPokedex() {
+            const grid = document.getElementById('pokedex-grid');
+            grid.innerHTML = '';
+
+            const orderedKeys = [
+                ...stage1To6Order,
+                stage7Key,
+                ...letterStarterDistrictKeys,
+                ...sentenceDistrictKeys
+            ];
+
+            orderedKeys.forEach(key => {
+                const info = districts[key];
+                const unlocked = clearedDistricts.has(key);
+                const toppings = unlockedToppings[key] || [];
+                const card = document.createElement('div');
+                card.className = `pokedex-card ${unlocked ? 'unlocked' : 'locked-card'}`;
+
+                if (unlocked) {
+                    const hasToppings = toppings.length > 0;
+                    const toppingArts = toppings.map(t => t.art).join("");
+                    const toppingNames = toppings.map(t => t.name).join("、");
+
+                    const toppingsHtml = hasToppings
+                        ? `<div class="toppings-box">🍨 已加料升級：${toppingNames}</div>`
+                        : `<div class="toppings-box">💡 重複挑戰通關可解鎖新配料（共 ${info.toppingsPool.length} 款）</div>`;
+
+                    card.innerHTML = `
+                        <div>
+                            <div class="food-art-wrap ${hasToppings ? 'has-topping' : ''}">
+                                <span class="food-icon">${info.food.icon}</span>
+                                ${hasToppings ? `<span class="topping-overlay-icons">${toppingArts}</span>` : ''}
+                            </div>
+                            <div class="food-district">${info.name}（${hasToppings ? `已加料 ×${toppings.length}` : '已收集'}）</div>
+                            <div class="food-name">${info.food.title}${hasToppings ? '・加料版' : ''}</div>
+                            <div class="food-desc">${info.food.desc}</div>
+                            ${toppingsHtml}
+                        </div>
+                        <div>
+                            <span class="replay-tag" onclick="replayFromPokedex('${key}')">🔁 可重複挑戰（解鎖配料）</span>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div>
+                            <div class="food-art-wrap">
+                                <span class="food-icon">❓</span>
+                            </div>
+                            <div class="food-district">${info.name}（未解鎖）</div>
+                            <div class="food-name">？？？</div>
+                            <div class="food-desc">通關此行政區達 100 分即可解鎖專屬美食圖鑑</div>
+                        </div>
+                    `;
+                }
+                grid.appendChild(card);
+            });
+
+            document.getElementById('pokedex-modal').style.display = 'flex';
+        }
+
+        function replayFromPokedex(key) {
+            closePokedex();
+            selectDistrict(key);
+        }
+
+        function closePokedex() {
+            document.getElementById('pokedex-modal').style.display = 'none';
+        }
+
+        function closePokedexOutside(e) {
+            if (e.target.id === 'pokedex-modal') {
+                closePokedex();
+            }
+        }
+
+        // 初始化
+        updateSpeedLabel();
+        selectDistrict('north');
+    </script>
+</body>
+</html>
